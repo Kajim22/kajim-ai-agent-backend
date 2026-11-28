@@ -23,7 +23,7 @@ async function authUser(req) {
   const header=String(req.headers.authorization || '');
   if(!header.startsWith('Bearer ')) return null;
   const url=process.env.SUPABASE_URL || 'https://yhspipyrgdcdfqqxxges.supabase.co';
-  const key=process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || '';
+  const key=process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || 'sb_publishable_IcyDHTLjyPPspvcgnYZZiw_q1lUn8QW';
   if(!key) return null;
   const r=await fetch(url+'/auth/v1/user',{headers:{apikey:key,Authorization:header}});
   if(!r.ok) return null;
