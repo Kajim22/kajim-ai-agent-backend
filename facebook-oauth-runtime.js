@@ -14,7 +14,8 @@ function shell(title, body) {
   return '<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>body{font:16px system-ui;background:#0b0b16;color:#eee;padding:24px}.card{max-width:560px;margin:8vh auto;background:#17172a;border:1px solid #343450;border-radius:16px;padding:24px}button,select{font:inherit;padding:12px;border-radius:9px;width:100%;margin-top:14px}button{background:#7654ef;color:white;border:0}p{color:#aaa;line-height:1.6}</style><div class="card">' + body + '</div></html>';
 }
 async function ensureTables() {
-  await pool.query("CREATE TABLE IF NOT EXISTS facebook_oauth_states (state TEXT PRIMARY KEY,user_id UUID NOT NULL,agent_id TEXT NOT NULL,marketplace_agent_id UUID,system_prompt TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await pool.query("CREATE TABLE IF NOT EXISTS facebook_oauth_states (state TEXT PRIMARY KEY,user_id UUID NOT NULL,agent_id TEXT NOT NULL,marketplace_agent_id UUID,subscription_id UUID,system_prompt TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await pool.query('ALTER TABLE facebook_oauth_states ADD COLUMN IF NOT EXISTS subscription_id UUID');
   await pool.query("CREATE TABLE IF NOT EXISTS facebook_oauth_sessions (session_id TEXT PRIMARY KEY,user_id UUID NOT NULL,agent_id TEXT NOT NULL,marketplace_agent_id UUID,subscription_id UUID,system_prompt TEXT NOT NULL,pages JSONB NOT NULL,expires_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
 }
 async function authUser(req) {
@@ -72,7 +73,7 @@ express.application.post=function(path,...handlers) {
       const appId=String(process.env.FB_APP_ID || '').trim(),secret=String(process.env.FB_APP_SECRET || '').trim();
       if(!appId || !secret) return res.status(503).json({success:false,error:'Render-এ FB_APP_ID ও FB_APP_SECRET সেট করতে হবে।'});
       const state=crypto.randomBytes(32).toString('hex');
-      await pool.query('INSERT INTO facebook_oauth_states(state,user_id,agent_id,marketplace_agent_id,system_prompt) VALUES($1,$2,$3,$4,$5)',[state,String(user.id),String(agentId),access.marketplaceAgentId,systemPrompt || 'তুমি একজন সহকারী।']);
+      await pool.query('INSERT INTO facebook_oauth_states(state,user_id,agent_id,marketplace_agent_id,subscription_id,system_prompt) VALUES($1,$2,$3,$4,$5,$6)',[state,String(user.id),String(agentId),access.marketplaceAgentId,access.subscriptionId,systemPrompt || 'তুমি একজন সহকারী।']);
       const url=new URL('https://www.facebook.com/'+GRAPH+'/dialog/oauth');
       url.searchParams.set('client_id',appId);url.searchParams.set('redirect_uri',redirectUri());url.searchParams.set('state',state);
       url.searchParams.set('response_type','code');url.searchParams.set('scope','pages_show_list,pages_messaging,pages_manage_metadata');
@@ -110,7 +111,7 @@ express.application.get=function(path,...handlers) {
       const pages=Array.isArray(list.data)?list.data.filter(p=>p.id && p.access_token):[];
       if(!pages.length) throw new Error('এই Facebook অ্যাকাউন্টে কোনো পরিচালনাযোগ্য Page পাওয়া যায়নি। Page access ও permissions যাচাই করুন।');
       const sessionId=crypto.randomBytes(32).toString('hex');
-      await pool.query("INSERT INTO facebook_oauth_sessions(session_id,user_id,agent_id,marketplace_agent_id,subscription_id,system_prompt,pages,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,NOW()+INTERVAL '10 minutes')",[sessionId,String(saved.user_id),String(saved.agent_id),saved.marketplace_agent_id,null,String(saved.system_prompt || 'তুমি একজন সহকারী।'),JSON.stringify(pages)]);
+      await pool.query("INSERT INTO facebook_oauth_sessions(session_id,user_id,agent_id,marketplace_agent_id,subscription_id,system_prompt,pages,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,NOW()+INTERVAL '10 minutes')",[sessionId,String(saved.user_id),String(saved.agent_id),saved.marketplace_agent_id,saved.subscription_id,String(saved.system_prompt || 'তুমি একজন সহকারী।'),JSON.stringify(pages)]);
       return res.type('html').send(selectHtml(sessionId,pages));
     } catch(err) {console.error('Facebook OAuth callback error:',err.message);return res.status(400).type('html').send(errorHtml(err.message));}
   });
