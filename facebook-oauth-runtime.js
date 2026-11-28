@@ -17,6 +17,7 @@ async function ensureTables() {
   await pool.query("CREATE TABLE IF NOT EXISTS facebook_oauth_states (state TEXT PRIMARY KEY,user_id UUID NOT NULL,agent_id TEXT NOT NULL,marketplace_agent_id UUID,subscription_id UUID,system_prompt TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   await pool.query('ALTER TABLE facebook_oauth_states ADD COLUMN IF NOT EXISTS subscription_id UUID');
   await pool.query("CREATE TABLE IF NOT EXISTS facebook_oauth_sessions (session_id TEXT PRIMARY KEY,user_id UUID NOT NULL,agent_id TEXT NOT NULL,marketplace_agent_id UUID,subscription_id UUID,system_prompt TEXT NOT NULL,pages JSONB NOT NULL,expires_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await pool.query('DELETE FROM facebook_oauth_sessions WHERE expires_at < NOW()');
 }
 async function authUser(req) {
   const header=String(req.headers.authorization || '');
