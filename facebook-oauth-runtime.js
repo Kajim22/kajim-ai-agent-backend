@@ -48,9 +48,21 @@ async function graph(path,params,method) {
   return d;
 }
 function redirectUri() {
-  const v=String(process.env.FB_OAUTH_REDIRECT_URI || '').trim();
-  if(!v) throw new Error('Render Environment Variable FB_OAUTH_REDIRECT_URI সেট করা নেই।');
-  return v;
+  const configured = String(process.env.FB_OAUTH_REDIRECT_URI || '').trim();
+  const fallback = 'https://kajim-ai-agent-backend.onrender.com/facebook/oauth/callback';
+  // The callback must land on the OAuth handler, never the protected API root.
+  // Older Render configurations sometimes contain only the service origin.
+  const target = configured || fallback;
+  let url;
+  try { url = new URL(target); } catch (_) { throw new Error('FB_OAUTH_REDIRECT_URI একটি বৈধ HTTPS callback URL হতে হবে।'); }
+  if (url.protocol !== 'https:') throw new Error('FB_OAUTH_REDIRECT_URI অবশ্যই HTTPS হতে হবে।');
+  if (!url.pathname || url.pathname === '/') url.pathname = '/facebook/oauth/callback';
+  if (url.pathname.replace(/\\/+$/, '') !== '/facebook/oauth/callback') {
+    throw new Error('FB_OAUTH_REDIRECT_URI অবশ্যই /facebook/oauth/callback route হতে হবে।');
+  }
+  url.search = '';
+  url.hash = '';
+  return url.toString();
 }
 function errorHtml(message) {
   return shell('Facebook connection failed','<h2>Facebook সংযোগ সম্পন্ন হয়নি</h2><p>'+esc(message)+'</p><p>এই উইন্ডো বন্ধ করে আবার চেষ্টা করুন।</p><button onclick="window.close()">বন্ধ করুন</button>');
