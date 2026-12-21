@@ -7,6 +7,12 @@ const port = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
+// Register routes implemented by the preloaded Facebook OAuth runtime.
+// The runtime intercepts these registrations and installs the secure handlers.
+app.post('/facebook/oauth/start', (req, res) => res.status(501).json({ success: false, error: 'Facebook OAuth runtime handler unavailable.' }));
+app.post('/facebook/oauth/complete', (req, res) => res.status(501).json({ success: false, error: 'Facebook OAuth runtime handler unavailable.' }));
+app.get('/facebook/oauth/callback', (req, res) => res.status(501).send('Facebook OAuth runtime handler unavailable.'));
+
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://yhspipyrgdcdfqqxxges.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || 'sb_publishable_IcyDHTLjyPPspvcgnYZZiw_q1lUn8QW';
 
