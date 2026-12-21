@@ -89,7 +89,18 @@ express.application.post=function(path,...handlers) {
       await pool.query('INSERT INTO facebook_oauth_states(state,user_id,agent_id,marketplace_agent_id,subscription_id,system_prompt) VALUES($1,$2,$3,$4,$5,$6)',[state,String(user.id),String(agentId),access.marketplaceAgentId,access.subscriptionId,systemPrompt || 'তুমি একজন সহকারী।']);
       const url=new URL('https://www.facebook.com/'+GRAPH+'/dialog/oauth');
       url.searchParams.set('client_id',appId);url.searchParams.set('redirect_uri',redirectUri());url.searchParams.set('state',state);
-      url.searchParams.set('response_type','code');url.searchParams.set('scope','pages_show_list,pages_messaging,pages_manage_metadata');
+      url.searchParams.set('response_type','code');
+      // Facebook Login for Business: when configured, use Meta's saved configuration
+      // instead of a legacy scope list. User-token configs use the SDK/manual flow
+      // without forcing response_type=code; system-user configs require code.
+      const configId=String(process.env.FB_LOGIN_CONFIG_ID || '').trim();
+      const tokenMode=String(process.env.FB_LOGIN_TOKEN_MODE || 'user').trim().toLowerCase();
+      if(configId) {
+        url.searchParams.set('config_id',configId);
+        if(tokenMode==='system_user') url.searchParams.set('response_type','code');
+      } else {
+        url.searchParams.set('scope','pages_show_list,pages_messaging,pages_manage_metadata');
+      }
       return res.json({success:true,authUrl:url.toString()});
     } catch(err) {console.error('Facebook OAuth start error:',err.message);return res.status(500).json({success:false,error:err.message});}
   });
