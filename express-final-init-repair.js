@@ -1,19 +1,17 @@
-// Final Express safety net. This file MUST be preloaded immediately before server.js.
-// Legacy additive modules register routes on express.application before the real
-// app is created. Capture those routes here, then attach them to the real app
-// when it starts listening. Also repair app.request/app.response only on the
-// concrete app instance, never on the global request/response prototypes.
+// Final Express safety net. Preloaded route modules may run both before and
+// after this repair (Render start-command overrides can change -r ordering).
+// Capture routes at listen time so late OAuth routes are not silently omitted.
 const express = require('express');
 const requestPrototype = require('express/lib/request');
 const responsePrototype = require('express/lib/response');
 
 const proto = express.application;
-const protoRouter = proto && proto._router;
-const preloadedRoutes = protoRouter && Array.isArray(protoRouter.stack)
-  ? protoRouter.stack.filter(layer => layer && layer.route)
+const initialRouter = proto && proto._router;
+const initialRoutes = initialRouter && Array.isArray(initialRouter.stack)
+  ? initialRouter.stack.filter(layer => layer && layer.route)
   : [];
 
-if (protoRouter) delete proto._router;
+if (initialRouter) delete proto._router;
 
 if (!proto.__akexaFinalExpressRepair) {
   const originalLazyRouter = proto.lazyrouter;
@@ -30,11 +28,14 @@ if (!proto.__akexaFinalExpressRepair) {
   };
 
   proto.listen = function repairedListen(...args) {
-    if (preloadedRoutes.length) {
-      this.lazyrouter();
-      for (const layer of preloadedRoutes) {
-        if (!this._router.stack.includes(layer)) this._router.stack.push(layer);
-      }
+    // Include routes registered on express.application after this module loaded.
+    const lateRouter = proto._router;
+    const lateRoutes = lateRouter && Array.isArray(lateRouter.stack)
+      ? lateRouter.stack.filter(layer => layer && layer.route)
+      : [];
+    this.lazyrouter();
+    for (const layer of [...initialRoutes, ...lateRoutes]) {
+      if (!this._router.stack.includes(layer)) this._router.stack.push(layer);
     }
     return originalListen.apply(this, args);
   };
@@ -42,4 +43,4 @@ if (!proto.__akexaFinalExpressRepair) {
   proto.__akexaFinalExpressRepair = true;
 }
 
-console.log(`✓ Final Express init repair ready (${preloadedRoutes.length} preloaded routes)`);
+console.log(`✓ Final Express init repair ready (${initialRoutes.length} initial routes; late routes captured at listen)`);
