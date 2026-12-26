@@ -85,11 +85,16 @@ express.application.post=function(path,...handlers) {
       if(!access.allowed) return res.status(403).json({success:false,error:'এই Agent-এর সংযোগ অনুমোদিত নয়।'});
       const appId=String(process.env.FB_APP_ID || '').trim(),secret=String(process.env.FB_APP_SECRET || '').trim();
       if(!appId || !secret) return res.status(503).json({success:false,error:'Render-এ FB_APP_ID ও FB_APP_SECRET সেট করতে হবে।'});
+      const configId=String(process.env.FB_LOGIN_CONFIG_ID || '1890579625593484').trim();
+      if(!/^\\d+$/.test(configId)) return res.status(503).json({success:false,error:'FB_LOGIN_CONFIG_ID বৈধ Meta Login for Business Configuration ID হতে হবে।'});
       const state=crypto.randomBytes(32).toString('hex');
       await pool.query('INSERT INTO facebook_oauth_states(state,user_id,agent_id,marketplace_agent_id,subscription_id,system_prompt) VALUES($1,$2,$3,$4,$5,$6)',[state,String(user.id),String(agentId),access.marketplaceAgentId,access.subscriptionId,systemPrompt || 'তুমি একজন সহকারী।']);
       const url=new URL('https://www.facebook.com/'+GRAPH+'/dialog/oauth');
       url.searchParams.set('client_id',appId);url.searchParams.set('redirect_uri',redirectUri());url.searchParams.set('state',state);
-      url.searchParams.set('response_type','code');url.searchParams.set('scope','pages_show_list,pages_messaging,pages_manage_metadata');
+      url.searchParams.set('response_type','code');
+      // Use the Meta Login for Business configuration selected by the business.
+      // Its configured permissions/token type are authoritative; do not override them with a generic scope list.
+      url.searchParams.set('config_id',configId);
       return res.json({success:true,authUrl:url.toString()});
     } catch(err) {console.error('Facebook OAuth start error:',err.message);return res.status(500).json({success:false,error:err.message});}
   });
